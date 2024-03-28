@@ -102,7 +102,7 @@
     <h1>Selecciona un modelo:</h1>
     <input type="text" id="buscador" placeholder="Buscar...">
     <section class="contenedor-sections">
-        <h2>Reconocimiento de números</h2>
+        <h2 id="rec_numeros">Reconocimiento de números</h2>
         <section class="grupo-modelos" id="grupo-modelos-1">
             <div class="modelo">
                 <img src="imagenes_modelos/Hello-world.png" alt="Modelo Hello-World" class="hello-world" onclick="cargarModelo('Cubo/hello-world.html')">
@@ -117,7 +117,7 @@
                 <p>ACGAN</p>
             </div>
         </section>
-        <h2>Reconocimiento de imágenes</h2>
+        <h2 id="rec_imagenes">Reconocimiento de imágenes</h2>
         <section class="grupo-modelos" id="grupo-modelos-2">
             <div class="modelo">
                 <img src="imagenes_modelos/AlexNet.png" alt="Modelo AlexNet" onclick="cargarModelo('alexnet/alexnet.html')">
@@ -243,6 +243,7 @@
         
         // Variable de estado para el servicio de reconocimiento de voz
         let servicioActivado = false;
+        let ultimoResultado = '';
         
         // Configurar reconocimiento de voz
         const recognition = new webkitSpeechRecognition();
@@ -258,40 +259,59 @@
             console.log('Esperando "oye nana" para iniciar el reconocimiento de voz...');
             // Escuchar eventos de resultados del reconocimiento de voz
             recognition.onresult = function(event) {
-                let ultimoResultado = event.results[event.results.length - 1][0].transcript.toLowerCase();
-                //console.log('Texto reconocido al principio:', ultimoResultado);
+                if (event.results[event.results.length - 1].isFinal) {
+                    ultimoResultado = event.results[event.results.length - 1][0].transcript.toLowerCase();
+                    console.log('Texto reconocido:', ultimoResultado);
+                  }
                 // Si el texto reconocido coincide con "oye nana", iniciar el reconocimiento de voz
                 if (!servicioActivado){
-                    if (ultimoResultado.includes('oye') || ultimoResultado.includes('oye nana')) {
+                    if (ultimoResultado.includes('oye') || ultimoResultado.includes('oye nana') || ultimoResultado.includes('hola nana')) {
                         servicioActivado = true;
                         audio = new Audio('audios/Servicio Activado.mp3');
-                        audio.play();
                         ultimoResultado = '';
+                        audio.play();
                     }
                 } else if (servicioActivado) {
-                    if (ultimoResultado.includes('desactivar')) {
+                    if (ultimoResultado.includes('desactivar') || ultimoResultado.includes('detener') || ultimoResultado.includes('parar') || ultimoResultado.includes('cancelar') || ultimoResultado.includes('apagar') || ultimoResultado.includes('cerrar') || ultimoResultado.includes('terminar') || ultimoResultado.includes('finalizar') || ultimoResultado.includes('desconectar') || ultimoResultado.includes('desactiva') || ultimoResultado.includes('detén') || ultimoResultado.includes('para') || ultimoResultado.includes('cancela') || ultimoResultado.includes('apaga') || ultimoResultado.includes('cierra') || ultimoResultado.includes('termina') || ultimoResultado.includes('finaliza') || ultimoResultado.includes('desconecta') ||
+                    ultimoResultado.includes('adiós')) {
                         audio = new Audio('audios/Servicio Desactivado.mp3');
+                        ultimoResultado = '';
                         audio.play();
                         servicioActivado = false;
-                        ultimoResultado = '';
                     } else if (ultimoResultado.includes('imágenes')) {
                         audio = new Audio('audios/Reconocimiento Imagenes.mp3');
-                        audio.play();
                         ultimoResultado = '';
+                        audio.play();
                         // Filtrar modelos de reconocimiento de imágenes
                         gruposModelos[1].style.display = 'flex';
                         gruposModelos[0].style.display = 'none';
+                        document.getElementById('rec_numeros').style.display = 'none';
+                        document.getElementById('rec_imagenes').style.display = 'block';
                     } else if (ultimoResultado.includes('números')) {
                         audio = new Audio('audios/Reconocimiento Numeros.mp3');
-                        audio.play();
                         ultimoResultado = '';
+                        audio.play();
                         // Filtrar modelos de reconocimiento de números
                         gruposModelos[0].style.display = 'flex';
                         gruposModelos[1].style.display = 'none';
-                    } else if (ultimoResultado.includes('limpiar')) {
+                        document.getElementById('rec_imagenes').style.display = 'none';
+                        document.getElementById('rec_numeros').style.display = 'block';
+                    } else if (ultimoResultado.includes('inicia realidad virtual') || ultimoResultado.includes('iniciame realidad virtual')) {
+                        audio = new Audio('audios/Iniciar VR.mp3');
+                        ultimoResultado = '';
+                        audio.play();
+                        document.getElementById('VRButton').click();
+                    } else if (ultimoResultado.includes('salir realidad virtual') || ultimoResultado.includes('sal de realidad virtual') || ultimoResultado.includes('sacame de la realidad virtual')) {
+                        audio = new Audio('audios/Salir VR.mp3');
+                        ultimoResultado = '';
+                        audio.play();
+                        document.getElementById('VRButton').click();
+                    } else if (ultimoResultado.includes('limpia') || ultimoResultado.includes('limpiar') || ultimoResultado.includes('borra') || ultimoResultado.includes('borrar')) {
                         // mostrar todos los modelos
                         audio = new Audio('audios/Limpiar Filtros.mp3');
                         audio.play();
+                        document.getElementById('rec_numeros').style.display = 'block';
+                        document.getElementById('rec_imagenes').style.display = 'block';
                         gruposModelos.forEach(grupo => {
                             grupo.style.display = 'flex';
                             const modelos = grupo.querySelectorAll('.modelo');
@@ -299,8 +319,8 @@
                                 modelo.style.display = 'block';
                             });
                         });
-                        audio.play();
                         ultimoResultado = '';
+                        audio.play();
                     }
                 }
             };
