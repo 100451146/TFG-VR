@@ -99,7 +99,7 @@
     </style>
 </head>
 <body>
-    <h1>Selecciona un modelo:</h1>
+    <h1>Selecciona un modelo</h1>
     <input type="text" id="buscador" placeholder="Buscar...">
     <section class="contenedor-sections">
         <h2 id="rec_numeros">Reconocimiento de números</h2>
@@ -142,10 +142,14 @@
     <script type="module">
         import { VRButton } from '../node_modules/three/examples/jsm/webxr/VRButton.js';
         import { OrbitControls } from '../node_modules/three/examples/jsm/controls/OrbitControls.js';
+        import { FontLoader, Font } from '../node_modules/three/examples/jsm/loaders/FontLoader.js';
+        import { XRControllerModelFactory } from '../../node_modules/three/examples/jsm/webxr/XRControllerModelFactory.js';
+        import { XRHandModelFactory } from '../../node_modules/three/examples/jsm/webxr/XRHandModelFactory.js';
+        import { Raycaster } from '../../three.js-master/three.js-master/src/core/Raycaster.js';
         
         const scene = new THREE.Scene();
         const camera = new THREE.PerspectiveCamera( 70, window.innerWidth / window.innerHeight, 0.1, 1000);
-		camera.position.set( 0, 0, 0 );
+		camera.position.set( 0, 0, -0.8 );
 
         // background del mismo color que el fondo de la página
         scene.background = new THREE.Color( '#2c3e50' );
@@ -155,7 +159,7 @@
         console.log(canvas);
 
         let user = new THREE.Group();
-        user.position.set( 0, -2, 4 );
+        user.position.set( 0.5, -2, 2.7 );
         scene.add( user );
 		
 		camera.updateProjectionMatrix();
@@ -187,8 +191,9 @@
         const img7 = loader.load('imagenes_modelos/yolo.png');
 
         // Posiciones fijas en Y
-        const fixedYTop = 0.5; // Y fija arriba
-        const fixedYBottom = -0.5; // Y fija abajo
+        const fixedYTop = 0.8; // Y fija arriba
+        const fixedYBottom = -0.8; // Y fija abajo
+        const fixedYBottom2 = -2.2; // Y fija abajo 2
 
         // Crear los planos y asignar las texturas
         for (let i = 0; i < 7; i++) {
@@ -224,16 +229,54 @@
 
             // Posiciones según la descripción
             if (i < 3) {
-                plane.position.set(i - 1, fixedYTop, 0); // Y fija arriba
+                plane.position.set(i*2 - 1, fixedYTop, 0); // Y fija arriba
+            } else if (i < 6) {
+                plane.position.set((i-3)*2 - 1, fixedYBottom, 0); // Y fija abajo
             } else {
-                plane.position.set(i - 4, fixedYBottom, 0); // Y fija abajo
+                plane.position.set((i-5)*2 - 1, fixedYBottom2, 0); // Y fija abajo 2
             }
 
             // Tamaño ligeramente más grande
-            plane.scale.set(0.8, 0.8, 0.8);
+            plane.scale.set(1.5, 1, 1);
 
             scene.add(plane);
         }
+
+        // añadir textos de "Reconocimiento de imágenes" y "Reconocimiento de números" y "Selecciona un modelo"
+        const createTextMesh = (text, font, size, height, position, scene) => {
+            const textGeometry = new THREE.TextGeometry(text, {
+                font: font,
+                size: size,
+                height: height,
+            });
+            const textMaterial = new THREE.MeshBasicMaterial({ color: 0xffffff });
+            const textMesh = new THREE.Mesh(textGeometry, textMaterial);
+            textMesh.position.copy(position);
+            scene.add(textMesh);
+        };
+
+        const size_titulos = 0.1;
+        const size_modelos = 0.05;
+        const height = 0.01;
+        
+        const loaderFont = new FontLoader();
+        loaderFont.load('../node_modules/three/examples/fonts/helvetiker_regular.typeface.json', function (font) {
+            const textInfos = [
+                { text: 'Reconocimiento de Imagenes', size: size_titulos, height: height, position: new THREE.Vector3(0.05, 1.5, 0) },
+                { text: 'Reconocimiento de Numeros', size: size_titulos, height: height, position: new THREE.Vector3(0.05, -0.1, 0) },
+                { text: 'Selecciona un Modelo', size: size_titulos, height: height, position: new THREE.Vector3(0.3, 2, 0) },
+                { text: 'Hello World', size: size_modelos, height: height, position: new THREE.Vector3(-1.15, 0.2, 0) },
+                { text: 'LeNet', size: size_modelos, height: height, position: new THREE.Vector3(0.8, 0.2, 0) },
+                { text: 'ACGAN', size: size_modelos, height: height, position: new THREE.Vector3(2.9, 0.2, 0) },
+                { text: 'AlexNet', size: size_modelos, height: height, position: new THREE.Vector3(-1.15, -1.4, 0) },
+                { text: 'InceptionV3', size: size_modelos, height: height, position: new THREE.Vector3(0.8, -1.4, 0) },
+                { text: 'ResNet50', size: size_modelos, height: height, position: new THREE.Vector3(2.9, -1.4, 0) },
+                { text: 'YOLO', size: size_modelos, height: height, position: new THREE.Vector3(0.9, -2.8, 0) }
+            ];
+        
+            textInfos.forEach(info => createTextMesh(info.text, font, info.size, info.height, info.position, scene));
+        });
+
 
         // controles
         const controls = new OrbitControls(camera, renderer.domElement);
@@ -262,6 +305,69 @@
         });
     
         console.log('Boton de VR añadido');
+
+        // añadir controladores
+        const controller1 = renderer.xr.getController( 0 );
+		scene.add( controller1 );
+
+		const controller2 = renderer.xr.getController( 1 );
+		scene.add( controller2 );
+
+		const controllerModelFactory = new XRControllerModelFactory();
+		const handModelFactory = new XRHandModelFactory()
+
+		// Grip 1
+		let controllerGrip1 = renderer.xr.getControllerGrip( 0 );
+		controllerGrip1.add( controllerModelFactory.createControllerModel( controllerGrip1 ) );
+		scene.add( controllerGrip1 );
+
+		// Grip 2
+		let controllerGrip2 = renderer.xr.getControllerGrip( 1 );
+		controllerGrip2.add( controllerModelFactory.createControllerModel( controllerGrip2 ) );
+		scene.add( controllerGrip2 );
+
+        const geometry2 = new THREE.BufferGeometry().setFromPoints( [ new THREE.Vector3( 0, 0, 0 ), new THREE.Vector3( 0, 0, - 1 ) ] );
+		 
+		const line = new THREE.Line( geometry2 );
+		line.name = 'line';
+		line.scale.z = 1;
+
+		// hacemos un circulo al final de la línea
+		const geometryCircle = new THREE.CircleGeometry( 0.02, 32 );
+		const materialCircle = new THREE.MeshBasicMaterial( { color: 0x00ff00, side: THREE.DoubleSide } );
+		const circle = new THREE.Mesh( geometryCircle, materialCircle );
+		circle.position.set(0, 0, -1);
+		line.add( circle );
+
+		controller1.add( line.clone() );
+		controller2.add( line.clone() );
+
+        user.add( controller1 );
+		user.add( controller2 );
+		
+	    user.add( controllerGrip1 );
+		user.add( controllerGrip2 );
+
+        // raycaster
+        const raycaster1 = new THREE.Raycaster();
+        const raycaster2 = new THREE.Raycaster();
+
+        // si hay intersección con algún plano y se pulsa el gatillo, console.log
+        controller1.addEventListener('selectstart', () => {
+            const intersects = raycaster1.intersectObjects(scene.children, true);
+            if (intersects.length > 0) {
+                console.log('Intersección con:', intersects[0].object.name);
+            }
+        });
+
+        controller2.addEventListener('selectstart', () => {
+            const intersects = raycaster2.intersectObjects(scene.children, true);
+            if (intersects.length > 0) {
+                console.log('Intersección con:', intersects[0].object.name);
+            }
+            
+        });
+
 
     </script>
 
