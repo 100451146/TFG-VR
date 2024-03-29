@@ -174,33 +174,66 @@
             renderer.domElement.style.display = 'block';
         });
 
-        // añadimos imagenes a la escena, con la misma distribución que en la página
+        // Añadimos imágenes a la escena con las posiciones y tamaños deseados
         const loader = new THREE.TextureLoader();
-        const geometry = new THREE.PlaneGeometry( 1, 1 );
-        let material = new THREE.MeshBasicMaterial( { color: 0xffffff, side: THREE.DoubleSide } );
+        const geometry = new THREE.PlaneGeometry(1, 1);
 
-        const img1 = loader.load( 'imagenes_modelos/Hello-world.png' );
-        const img2 = loader.load( 'imagenes_modelos/LeNet.png' );
-        const img3 = loader.load( 'imagenes_modelos/ACGAN.png' );
-        const img4 = loader.load( 'imagenes_modelos/AlexNet.png' );
-        const img5 = loader.load( 'imagenes_modelos/InceptionV3.png' );
-        const img6 = loader.load( 'imagenes_modelos/ResNet.png' );
-        const img7 = loader.load( 'imagenes_modelos/yolo.png' );
+        const img1 = loader.load('imagenes_modelos/Hello-world.png');
+        const img2 = loader.load('imagenes_modelos/LeNet.png');
+        const img3 = loader.load('imagenes_modelos/ACGAN.png');
+        const img4 = loader.load('imagenes_modelos/AlexNet.png');
+        const img5 = loader.load('imagenes_modelos/InceptionV3.png');
+        const img6 = loader.load('imagenes_modelos/ResNet.png');
+        const img7 = loader.load('imagenes_modelos/yolo.png');
 
-        // cada uno tiene una posición diferente
+        // Posiciones fijas en Y
+        const fixedYTop = 0.5; // Y fija arriba
+        const fixedYBottom = -0.5; // Y fija abajo
+
+        // Crear los planos y asignar las texturas
         for (let i = 0; i < 7; i++) {
-            const plane = new THREE.Mesh( geometry, material );
-            plane.position.set( 0, 0, -i );
-            plane.scale.set( 0.5, 0.5, 0.5 );
-            scene.add( plane );
+            const material = new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide });
+            const plane = new THREE.Mesh(geometry, material);
+
+            // Asignar la textura correspondiente
+            switch (i) {
+                case 0:
+                    plane.material.map = img1;
+                    break;
+                case 1:
+                    plane.material.map = img2;
+                    break;
+                case 2:
+                    plane.material.map = img3;
+                    break;
+                case 3:
+                    plane.material.map = img4;
+                    break;
+                case 4:
+                    plane.material.map = img5;
+                    break;
+                case 5:
+                    plane.material.map = img6;
+                    break;
+                case 6:
+                    plane.material.map = img7;
+                    break;
+                default:
+                    break;
+            }
+
+            // Posiciones según la descripción
+            if (i < 3) {
+                plane.position.set(i - 1, fixedYTop, 0); // Y fija arriba
+            } else {
+                plane.position.set(i - 4, fixedYBottom, 0); // Y fija abajo
+            }
+
+            // Tamaño ligeramente más grande
+            plane.scale.set(0.8, 0.8, 0.8);
+
+            scene.add(plane);
         }
-        scene.children[1].material.map = img1;
-        scene.children[2].material.map = img2;
-        scene.children[3].material.map = img3;
-        scene.children[4].material.map = img4;
-        scene.children[5].material.map = img5;
-        scene.children[6].material.map = img6;
-        scene.children[7].material.map = img7;
 
         // controles
         const controls = new OrbitControls(camera, renderer.domElement);
