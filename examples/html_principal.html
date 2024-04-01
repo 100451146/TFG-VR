@@ -204,24 +204,31 @@
             switch (i) {
                 case 0:
                     plane.material.map = img1;
+                    plane.name = 'Hello-world';
                     break;
                 case 1:
                     plane.material.map = img2;
+                    plane.name = 'LeNet';
                     break;
                 case 2:
                     plane.material.map = img3;
+                    plane.name = 'ACGAN';
                     break;
                 case 3:
                     plane.material.map = img4;
+                    plane.name = 'AlexNet';
                     break;
                 case 4:
                     plane.material.map = img5;
+                    plane.name = 'InceptionV3';
                     break;
                 case 5:
                     plane.material.map = img6;
+                    plane.name = 'ResNet';
                     break;
                 case 6:
                     plane.material.map = img7;
+                    plane.name = 'YOLO';
                     break;
                 default:
                     break;
@@ -326,9 +333,16 @@
 		controllerGrip2.add( controllerModelFactory.createControllerModel( controllerGrip2 ) );
 		scene.add( controllerGrip2 );
 
-        const geometry2 = new THREE.BufferGeometry().setFromPoints( [ new THREE.Vector3( 0, 0, 0 ), new THREE.Vector3( 0, 0, - 1 ) ] );
-		 
-		const line = new THREE.Line( geometry2 );
+        user.add( controller1 );
+		user.add( controller2 );
+		
+	    user.add( controllerGrip1 );
+		user.add( controllerGrip2 );
+
+        // Crea las líneas de los controladores
+        const geometryLine = new THREE.BufferGeometry().setFromPoints( [ new THREE.Vector3( 0, 0, 0 ), new THREE.Vector3( 0, 0, - 3 ) ] );
+
+        const line = new THREE.Line( geometryLine );
 		line.name = 'line';
 		line.scale.z = 1;
 
@@ -336,38 +350,126 @@
 		const geometryCircle = new THREE.CircleGeometry( 0.02, 32 );
 		const materialCircle = new THREE.MeshBasicMaterial( { color: 0x00ff00, side: THREE.DoubleSide } );
 		const circle = new THREE.Mesh( geometryCircle, materialCircle );
-		circle.position.set(0, 0, -1);
+		circle.position.set(0, 0, -3);
 		line.add( circle );
 
 		controller1.add( line.clone() );
 		controller2.add( line.clone() );
 
-        user.add( controller1 );
-		user.add( controller2 );
-		
-	    user.add( controllerGrip1 );
-		user.add( controllerGrip2 );
+        // variables controladoras
+        let select_pressed_right = false;
+        let select_pressed_left = false;
 
-        // raycaster
-        const raycaster1 = new THREE.Raycaster();
-        const raycaster2 = new THREE.Raycaster();
-
-        // si hay intersección con algún plano y se pulsa el gatillo, console.log
-        controller1.addEventListener('selectstart', () => {
-            const intersects = raycaster1.intersectObjects(scene.children, true);
-            if (intersects.length > 0) {
-                console.log('Intersección con:', intersects[0].object.name);
-            }
+        // eventos de controladores
+        controller1.addEventListener('selectstart', (event) => {
+            // console.log('Botón de controlador 1 presionado');
+            select_pressed_left = true;
         });
 
-        controller2.addEventListener('selectstart', () => {
-            const intersects = raycaster2.intersectObjects(scene.children, true);
-            if (intersects.length > 0) {
-                console.log('Intersección con:', intersects[0].object.name);
-            }
-            
+        controller1.addEventListener('selectend', (event) => {
+            // console.log('Botón de controlador 1 liberado');
+            select_pressed_left = false;
         });
 
+        controller2.addEventListener('selectstart', (event) => {
+            // console.log('Botón de controlador 2 presionado');
+            select_pressed_right = true;
+        });
+
+        controller2.addEventListener('selectend', (event) => {
+            // console.log('Botón de controlador 2 liberado');
+            select_pressed_right = false;
+        });
+
+        // Crea los raycasters
+        const raycaster1 = new Raycaster();
+        const raycaster2 = new Raycaster();
+
+        // Almacena la escala original de los objetos seleccionados
+        const originalScales = new Map();
+
+        // Función para manejar las intersecciones
+        function handleIntersections(intersects, controllerName) {
+            if (intersects.length > 0) {
+                const selectedObject = intersects[0].object;
+
+                // Verifica si el objeto es de tipo plano
+                if (selectedObject instanceof THREE.Mesh && selectedObject.material.side === THREE.DoubleSide) {
+                    // Escala original del objeto
+                    if (!originalScales.has(selectedObject)) {
+                        originalScales.set(selectedObject, selectedObject.scale.clone());
+                    }
+
+                    // Escala para resaltar (ajusta el factor según tus preferencias)
+                    const scaleFactor = 1.1;
+                    selectedObject.scale.set(scaleFactor, scaleFactor, scaleFactor);
+
+                    // console.log(`Intersectado con el objeto por ${controllerName}:`, selectedObject);
+
+                    // Envío a las páginas de los modelos
+                    if (controllerName === 'controller1' && select_pressed_left) {
+                        // console.log('Botón de selección presionado por el controlador 1');
+                        let nombre_objeto = selectedObject.name;
+                        redireccionarModelo(nombre_objeto);
+                    } else if (controllerName === 'controller2' && select_pressed_right) {
+                        // console.log('Botón de selección presionado por el controlador 2');
+                        let nombre_objeto = selectedObject.name;
+                        redireccionarModelo(nombre_objeto);
+                    }
+
+                } else {
+                    // Ponemos escala original a los objetos que no sean planos
+                    originalScales.forEach((scale, object) => {
+                        object.scale.copy(scale);
+                    });
+                    originalScales.clear();
+                }
+            }
+        }
+
+        function redireccionarModelo(nombre_objeto) {
+            console.log('Redireccionando a la página del modelo:', nombre_objeto);
+            if (nombre_objeto == 'Hello-world') {
+                cargarModelo('Cubo/hello-world.html')
+            } else if (nombre_objeto == 'LeNet') {
+                cargarModelo('lenet/lenet.html')
+            } else if (nombre_objeto == 'ACGAN') {
+                cargarModelo('acgan/acganGEN.html')
+            } else if (nombre_objeto == 'AlexNet') {
+                cargarModelo('alexnet/alexnet.html')
+            } else if (nombre_objeto == 'InceptionV3'){
+                cargarModelo('inceptionv3/inceptionv3.html')
+            } else if (nombre_objeto == 'ResNet'){
+                cargarModelo('resnet50/resnet50.html')
+            } else if (nombre_objeto == 'YOLO'){
+                cargarModelo('yolo/yolo.html')
+            }
+        }
+
+
+        // Función de animación
+        function animate() {
+            // Actualiza los raycasters con la posición de los controladores
+            raycaster1.setFromXRController(controller1);
+            raycaster2.setFromXRController(controller2);
+
+            // Realiza la detección de intersecciones
+            const intersects1 = raycaster1.intersectObjects(scene.children, true);
+            const intersects2 = raycaster2.intersectObjects(scene.children, true);
+
+            // Maneja las intersecciones
+            handleIntersections(intersects1, 'controller1');
+            handleIntersections(intersects2, 'controller2');
+
+            // Renderiza la escena
+            renderer.render(scene, camera);
+
+            // Repite la animación en el siguiente fotograma
+            renderer.setAnimationLoop(animate);
+        }
+
+        // Inicia la animación
+        animate();
 
     </script>
 
