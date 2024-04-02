@@ -389,23 +389,22 @@
         const originalScales = new Map();
 
         // Función para manejar las intersecciones
-        function handleIntersections(intersects, controllerName) {
+        function handleIntersections(raycaster, controllerName) {
+            const intersects = raycaster.intersectObjects(scene.children, true);
             if (intersects.length > 0) {
                 const selectedObject = intersects[0].object;
-
+        
                 // Verifica si el objeto es de tipo plano
                 if (selectedObject instanceof THREE.Mesh && selectedObject.material.side === THREE.DoubleSide) {
                     // Escala original del objeto
                     if (!originalScales.has(selectedObject)) {
                         originalScales.set(selectedObject, selectedObject.scale.clone());
                     }
-
+        
                     // Escala para resaltar (ajusta el factor según tus preferencias)
                     const scaleFactor = 1.1;
                     selectedObject.scale.set(scaleFactor, scaleFactor, scaleFactor);
-
-                    // console.log(`Intersectado con el objeto por ${controllerName}:`, selectedObject);
-
+        
                     // Envío a las páginas de los modelos
                     if (controllerName === 'controller1' && select_pressed_left) {
                         // console.log('Botón de selección presionado por el controlador 1');
@@ -416,7 +415,6 @@
                         let nombre_objeto = selectedObject.name;
                         redireccionarModelo(nombre_objeto);
                     }
-
                 } else {
                     // Ponemos escala original a los objetos que no sean planos
                     originalScales.forEach((scale, object) => {
@@ -426,6 +424,8 @@
                 }
             }
         }
+        
+        
 
         function redireccionarModelo(nombre_objeto) {
             console.log('Redireccionando a la página del modelo:', nombre_objeto);
@@ -453,13 +453,9 @@
             raycaster1.setFromXRController(controller1);
             raycaster2.setFromXRController(controller2);
 
-            // Realiza la detección de intersecciones
-            const intersects1 = raycaster1.intersectObjects(scene.children, true);
-            const intersects2 = raycaster2.intersectObjects(scene.children, true);
-
             // Maneja las intersecciones
-            handleIntersections(intersects1, 'controller1');
-            handleIntersections(intersects2, 'controller2');
+            handleIntersections(raycaster1, 'controller1');
+            handleIntersections(raycaster2, 'controller2');
 
             // Renderiza la escena
             renderer.render(scene, camera);
