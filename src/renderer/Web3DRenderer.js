@@ -12,9 +12,25 @@ import { ModelRenderer } from './ModelRenderer';
 import { VRButton } from '../../node_modules/three/examples/jsm/webxr/VRButton.js';
 import { XRControllerModelFactory } from '../../node_modules/three/examples/jsm/webxr/XRControllerModelFactory.js';
 import { XRHandModelFactory } from '../../node_modules/three/examples/jsm/webxr/XRHandModelFactory.js';
+//import { OculusHandModel } from '../../node_modules/three/examples/jsm/webxr/OculusHandModel.js';
+import { Raycaster } from '../../three.js-master/three.js-master/src/core/Raycaster.js';
 
-let posicion_inicial_derecho = null;
-let posicion_inicial_izquierdo = null;
+let posicion_final_derecho = null;
+let posicion_final_izquierdo = null;
+let primer_inicio = true;
+let posicion_derecha = null;
+let posicion_izquierda = null;
+
+let desplazamiento = 0.01;
+let zoom = 0.01;
+let mov = 0.01;
+let rotacion = 0.45;
+let umbral_rotacion = 0.5;
+
+const handModels = {
+	left: null,
+	right: null
+};
 
 function Web3DRenderer( tspModel, handlers ) {
 	console.log("Pasamos por aqui: Web3DRenderer")
@@ -107,7 +123,7 @@ Web3DRenderer.prototype = Object.assign( Object.create( ModelRenderer.prototype 
 		this.clock = new THREE.Clock();
 		
 		this.scene = new THREE.Scene();
-		this.scene.background = new THREE.Color( 0x444444 );
+		this.scene.background = new THREE.Color( 0x000 );
 
 		// cambiamos escala del tspModel
 		this.tspModel.modelContext.scale.set(0.01,0.01,0.01);
@@ -165,6 +181,7 @@ Web3DRenderer.prototype = Object.assign( Object.create( ModelRenderer.prototype 
 		// controllers
 
 		const controller1 = this.renderer.xr.getController( 0 );
+		console.log("controller1: ", controller1)
 		this.scene.add( controller1 );
 
 		const controller2 = this.renderer.xr.getController( 1 );
@@ -174,32 +191,58 @@ Web3DRenderer.prototype = Object.assign( Object.create( ModelRenderer.prototype 
 		const handModelFactory = new XRHandModelFactory()
 
 		// Hand 1
-		const controllerGrip1 = this.renderer.xr.getControllerGrip( 0 );
+		let controllerGrip1 = this.renderer.xr.getControllerGrip( 0 );
 		controllerGrip1.add( controllerModelFactory.createControllerModel( controllerGrip1 ) );
+		console.log("controllerGrip1: ", controllerGrip1)
 		this.scene.add( controllerGrip1 );
 
-		const hand1 = this.renderer.xr.getHand( 0 );
-		hand1.addEventListener( 'pinchstart', () => { console.log("pinchstart") } );
-		hand1.addEventListener( 'pinchend', () => { console.log("pinchend") } );
-		hand1.add( handModelFactory.createHandModel( hand1 ) );
+		let hand1 = this.renderer.xr.getHand( 0 );
+		hand1.userData.currentHandModel = 0;
 		this.scene.add( hand1 );
 
 		// Hand 2
-		const controllerGrip2 = this.renderer.xr.getControllerGrip( 1 );
+		let controllerGrip2 = this.renderer.xr.getControllerGrip( 1 );
 		controllerGrip2.add( controllerModelFactory.createControllerModel( controllerGrip2 ) );
 		this.scene.add( controllerGrip2 );
-		
-		const hand2 = this.renderer.xr.getHand( 0 );
-		hand2.addEventListener( 'pinchstart', () => { console.log("pinchstart") } );
-		hand2.addEventListener( 'pinchend', () => { console.log("pinchend") } );
-		hand2.add( handModelFactory.createHandModel( hand2 ) );
+
+		let hand2 = this.renderer.xr.getHand( 1 );
+		hand2.userData.currentHandModel = 0;
 		this.scene.add( hand2 );
 
+		handModels.right = [
+			handModelFactory.createHandModel( hand2, 'boxes' ),
+			handModelFactory.createHandModel( hand2, 'spheres' ),
+			handModelFactory.createHandModel( hand2, 'mesh' )
+		];
+
+		for ( let i = 0; i < 3; i ++ ) {
+
+			const modelomanos = handModels.right[ i ];
+			modelomanos.visible = i == 0;
+			hand2.add( modelomanos );
+
+		}
+
+		hand2.addEventListener( 'pinchend', function () {
+
+			handModels.right[ this.userData.currentHandModel ].visible = false;
+			this.userData.currentHandModel = ( this.userData.currentHandModel + 1 ) % 3;
+			handModels.right[ this.userData.currentHandModel ].visible = true;
+
+		} );
+		
 		const geometry = new THREE.BufferGeometry().setFromPoints( [ new THREE.Vector3( 0, 0, 0 ), new THREE.Vector3( 0, 0, - 1 ) ] );
 		 
 		const line = new THREE.Line( geometry );
 		line.name = 'line';
-		line.scale.z = 5;
+		line.scale.z = 1;
+
+		// hacemos un circulo al final de la línea
+		const geometryCircle = new THREE.CircleGeometry( 0.02, 32 );
+		const materialCircle = new THREE.MeshBasicMaterial( { color: 0x00ff00, side: THREE.DoubleSide } );
+		const circle = new THREE.Mesh( geometryCircle, materialCircle );
+		circle.position.set(0, 0, -1);
+		line.add( circle );
 
 		controller1.add( line.clone() );
 		controller2.add( line.clone() );
@@ -508,14 +551,39 @@ Web3DRenderer.prototype = Object.assign( Object.create( ModelRenderer.prototype 
 		
 	},
 
+	handleRaycasterIntersections: function( raycaster, data ) {
+		const intersects = raycaster.intersectObjects( this.scene.children, true );
+		for (let i = 0; i < intersects.length; i++) {
+			if (intersects.length > 0) {
+				this.handlers.handleHover(intersects);
+				if (data.buttons[4] === 1){
+					if ( intersects !== null && intersects.length > 0 && intersects[ i ].object.type === "Mesh" ) {
+						//console.log("tocando modelo", this.modelo)
+						let selectedElement = intersects[ i ].object;
+						if ( selectedElement.clickable === true ) {
+							this.handlers.handleClick( selectedElement );
+							break;
+						}
+					}
+				}
+			}	
+		}
+	},
+
+		
+	
 	VRInteractions: function (event) {
 		const session = this.renderer.xr.getSession();
 		let trigger_derecho = 0;
 		let trigger_izquierdo = 0;
+		let grip_derecho = 0;
+		let grip_izquierdo = 0;
+		
 	
-		if (session) {
+		if (session && session.inputSources) {
 	
 			for (const source of session.inputSources) {
+				//console.log("source", source)
 				if (!source.gamepad) continue;
 				
 				const data = {
@@ -534,92 +602,97 @@ Web3DRenderer.prototype = Object.assign( Object.create( ModelRenderer.prototype 
 				// Iniciamos la configuración de los triggers
 				if (data.handedness === "left") {
 					trigger_izquierdo = data.buttons[0];
+					grip_izquierdo = data.buttons[1];
 				}
 				if (data.handedness === "right") {
 					trigger_derecho = data.buttons[0];
+					grip_derecho = data.buttons[1];
 				}
-
-				if (trigger_derecho === 1 && trigger_izquierdo === 1) {
-					// Verifica si las posiciones iniciales ya se han capturado
-					if (posicion_inicial_derecho === null) {
-						// Si no se han capturado, entonces las capturamos
-						posicion_inicial_derecho = this.renderer.xr.getController(1).position
-						console.log("Posición inicial del controlador derecho: " + posicion_inicial_derecho.position);
-					}
-					if (posicion_inicial_izquierdo === null) {
-						// Si no se han capturado, entonces las capturamos
-						posicion_inicial_izquierdo = this.renderer.xr.getController(0).position
-						console.log("Posición inicial del controlador izquierdo: " + posicion_inicial_izquierdo.position);
-					}
-
-					// Verificar si los controladores se han movido
-					const controlador_derecho = this.renderer.xr.getController(1).position;
-					const controlador_izquierdo = this.renderer.xr.getController(0).position;
-					if (controlador_derecho.x < posicion_inicial_derecho.x - 0.1 && controlador_izquierdo.x > posicion_inicial_izquierdo.x + 0.1) {
-						console.log("Ambos controladores se están moviendo.");
-					}
+				if (primer_inicio){
+					//console.log("--------------------------Primer inicio--------------------------------")
+					posicion_derecha = null;
+					posicion_izquierda = null;
+					posicion_derecha = new THREE.Vector3(this.renderer.xr.getController(1).position.x, this.renderer.xr.getController(1).position.y, this.renderer.xr.getController(1).position.z);
+					posicion_izquierda = new THREE.Vector3(this.renderer.xr.getController(0).position.x, this.renderer.xr.getController(0).position.y, this.renderer.xr.getController(0).position.z);
+					//console.log("Posición inicial del controlador derecho: " + posicion_derecha.x);
+					//console.log("Posición inicial del controlador izquierdo: " + posicion_izquierda.x);
+					primer_inicio = false;
 				}
-
-				// let posicion_inicio = new THREE.Vector3(0.25, 1.5, -0.4);
-				// let posicion_final = this.renderer.xr.getController(0).position;
-				// if (posicion_final.x < posicion_inicio.x - 0.1 || posicion_final.x > posicion_inicio.x + 0.1) {
-				// 	console.log("mando izquierdo movido en x");
-				// }
-
 				
+				if (trigger_derecho === 1 && trigger_izquierdo === 1) {
+					//console.log("Ambos triggers pulsados");
+					// Verificar si los controladores se han movido
+					posicion_final_derecho = this.renderer.xr.getController(1).position;
+					posicion_final_izquierdo = this.renderer.xr.getController(0).position;
+					//console.log("Posicion inicial derecho vs final derecho: " + posicion_derecha.z + " vs " + posicion_final_derecho.z);
+					//console.log("Posicion inicial izquierdo vs final izquierdo: " + posicion_izquierda.z + " vs " + posicion_final_izquierdo.z);
+					console.log("both " + (posicion_derecha.x - posicion_final_derecho.x))
+					if (posicion_derecha.z - posicion_final_derecho.z > desplazamiento && posicion_izquierda.z - posicion_final_izquierdo.z > desplazamiento) {
+						// console.log("Alejamos al usuario");
+						this.user.position.z -= mov;
+					} else if (posicion_derecha.z - posicion_final_derecho.z < -desplazamiento && posicion_izquierda.z - posicion_final_izquierdo.z < -desplazamiento) {
+						//console.log("Acerca al usuario");
+						this.user.position.z += mov;
+					} else if (posicion_derecha.y - posicion_final_derecho.y > desplazamiento && posicion_izquierda.y - posicion_final_izquierdo.y > desplazamiento) {
+						//console.log("Subimos al usuario");
+						this.user.position.y += mov;
+					} else if (posicion_derecha.y - posicion_final_derecho.y < -desplazamiento && posicion_izquierda.y - posicion_final_izquierdo.y < -desplazamiento) {
+						//console.log("Bajamos al usuario");
+						this.user.position.y -= mov;
+					} else if (posicion_derecha.x - posicion_final_derecho.x > desplazamiento && posicion_izquierda.x - posicion_final_izquierdo.x < -desplazamiento) {
+						//console.log("Hacemos más pequeño al modelo");
+						this.modelo.scale.x, this.modelo.scale.y -= zoom;
+					} else if (posicion_derecha.x - posicion_final_derecho.x < -desplazamiento && posicion_izquierda.x - posicion_final_izquierdo.x > desplazamiento) {
+						//console.log("Hacemos más grande al modelo");
+						this.modelo.scale.x, this.modelo.scale.y += zoom;
+					}
+
+				} if (grip_derecho === 1) {
+					posicion_final_derecho = this.renderer.xr.getController(1).position;
+					posicion_final_izquierdo = this.renderer.xr.getController(0).position;
+					// console.log("Posición inicial derecho vs final derecho: " + posicion_derecha.x + " vs " + posicion_final_derecho.x);
+					// console.log("Posición inicial izquierdo vs final izquierdo: " + posicion_izquierda.x + " vs " + posicion_final_izquierdo.x);
+					console.log("One: " + (posicion_derecha.x - posicion_final_derecho.x))
+					if (posicion_derecha.x - posicion_final_derecho.x > umbral_rotacion || posicion_izquierda.x - posicion_final_izquierdo.x < -umbral_rotacion) {
+						// el modelo rota sobre su eje Y
+						this.modelo.rotation.y += rotacion;
+						//primer_inicio = true;
+					} else if (posicion_derecha.x - posicion_final_derecho.x < -umbral_rotacion || posicion_izquierda.x - posicion_final_izquierdo.x > umbral_rotacion) {
+						// el modelo rota sobre su eje Y
+						this.modelo.rotation.y -= rotacion;
+						//primer_inicio = true;
+					}
+				} else if (trigger_derecho !== 1 && trigger_izquierdo !== 1 && grip_derecho !== 1) {
+					//console.log("No se han pulsado ambos triggers");	
+					primer_inicio = true;
+				}
 	
 				// Control de movimientos
 				if (data.axes[2] !== 0 || data.axes[3] !== 0) {
-					console.log(data.handedness === "right" ? "derecho" : "izquierdo");
+					//console.log(data.handedness === "right" ? "derecho" : "izquierdo");
 					if (data.handedness === "left") {
-						this.user.position.x += data.axes[2] * 0.0001;
-						this.user.position.y += data.axes[3] * -0.0001;
+						this.user.position.x += data.axes[2] * mov;
+						this.user.position.y += data.axes[3] * -mov;
 						//console.log("this.user.position: ", this.user.position);
 					} else if (data.handedness === "right") {
-						this.modelo.rotation.y += data.axes[2] * -0.0001;
-						this.modelo.rotation.x += data.axes[3] * 0.0001;
+						this.modelo.rotation.y += data.axes[2] * -mov;
+						this.modelo.rotation.x += data.axes[3] * mov;
 						//console.log("this.modelo.rotation: ", this.modelo.rotation);
 
 						// this.user.rotation.y += data.axes[2] * -0.0001;
 						// this.user.rotation.x += data.axes[3] * 0.0001;
 						// console.log("this.user.rotation: ", this.user.rotation);
 					}
-	
 				}
 
-				// Control de alejamiento y acercamiento
-				if (data.handedness === "right"){ 
-					// hacia delante
-					if (data.buttons[1] === 1) {
-						this.user.position.z += 0.0001;
-						console.log("hacia delante")
-					}
-					// hacia atrás
-					if (data.buttons[0] === 1) {
-						this.user.position.z -= 0.0001;
-						console.log("hacia atrás")
-					}
-				}
+				// Construimos el raycaster con el módulo Raycaster de Three.js
+				let new_raycaster_derecho = new Raycaster();
+				new_raycaster_derecho.setFromXRController(this.renderer.xr.getController(0));
+				this.handleRaycasterIntersections(new_raycaster_derecho, data);
+				let new_raycaster_izquierdo = new Raycaster();
+				new_raycaster_izquierdo.setFromXRController(this.renderer.xr.getController(1));
+				this.handleRaycasterIntersections(new_raycaster_izquierdo, data);
 
-				// interseccion con raycaster
-				this.raycaster.setFromCamera({ x: 0, y: 0 }, this.camera);
-				const intersects = this.raycaster.intersectObjects([this.modelo], true);
-
-				for (let i = 0; i < intersects.length; i++) {
-					if (intersects.length > 0) {
-						this.handlers.handleHover(intersects);
-						if (data.buttons[4] === 1){
-							if ( intersects !== null && intersects.length > 0 && intersects[ i ].object.type === "Mesh" ) {
-								console.log("tocando modelo", this.modelo)
-								let selectedElement = intersects[ i ].object;
-								if ( selectedElement.clickable === true ) {
-									this.handlers.handleClick( selectedElement );
-									break;
-								}
-							}
-						}
-					}	
-				}
 			}
 			
 		}
